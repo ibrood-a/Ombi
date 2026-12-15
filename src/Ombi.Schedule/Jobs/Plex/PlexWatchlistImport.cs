@@ -135,6 +135,39 @@ namespace Ombi.Schedule.Jobs.Plex
                 }
             }
 
+            // Also sync any Ombi Plex users who signed in directly with Plex OAuth (MediaServerToken),
+            // even if they are not in the admin's Plex Friends list (community allFriendsV2).
+            var signedInUsers = await _ombiUserManager.Users
+                .Where(u => u.UserType == UserType.PlexUser && u.MediaServerToken != null && u.MediaServerToken != string.Empty)
+                .ToListAsync(ct);
+            foreach (var su in signedInUsers)
+            {
+                if (ct.IsCancellationRequested || matchedUserIds.Contains(su.Id)) continue;
+                try
+                {
+                    var acc = await _plexApi.GetAccount(su.MediaServerToken);
+                    if (acc?.user == null || string.IsNullOrWhiteSpace(acc.user.uuid)) continue;
+                    var selfTarget = new PlexCommunityUser
+                    {
+                        id = acc.user.uuid,
+                        username = acc.user.username ?? su.UserName,
+                        displayName = acc.user.title ?? su.Alias
+                    };
+                    if (IsBanned(selfTarget, su.ProviderUserId, userManagement))
+                    {
+                        _logger.LogInformation($"Skipping banned signed-in Plex user '{selfTarget.username}'");
+                        continue;
+                    }
+                    matchedUserIds.Add(su.Id);
+                    var succeeded = await ImportWatchlistForUser(su.MediaServerToken, selfTarget, su, settings.MonitorAll, ct);
+                    await _statusStore.SetAsync(su.Id, succeeded ? WatchlistSyncStatus.Successful : WatchlistSyncStatus.Failed, ct);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, $"Exception thrown when importing watchlist for signed-in Plex user {su.UserName}");
+                }
+            }
+
             // For existing Plex users that didn't match a target this run, mark them as NotAFriend.
             // The sweep skips a row when:
             //   * we successfully matched it to a target (matchedUserIds), OR

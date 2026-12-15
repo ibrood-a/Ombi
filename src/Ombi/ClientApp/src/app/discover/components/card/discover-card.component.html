@@ -21,6 +21,13 @@
         </ng-container>
 
         <!-- Media type badge -->
+        <div class="rating-badge" *ngIf="result.rating > 0">
+            <i class="fas fa-star"></i> {{ result.rating | number:'1.1-1' }}
+        </div>
+        <button type="button" class="trailer-fab" *ngIf="result.type === RequestType.movie || result.type === RequestType.tvShow"
+            (click)="openTrailer($event)" title="Watch Trailer" aria-label="Watch Trailer">
+            <i class="fas fa-play"></i>
+        </button>
         <div class="type-badge" id="type{{result.id}}-{{RequestType[result.type]}}">
             {{ 'Common.' + RequestType[result.type] | translate }}
         </div>

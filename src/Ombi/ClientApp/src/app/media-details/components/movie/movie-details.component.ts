@@ -1,6 +1,7 @@
 import { Component, OnInit, ViewEncapsulation } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { CustomMediaService, IAutoDeleteEntry, IDownloadProgress, IStorageItem } from '../../../custom-media/custom-media.service';
 import { RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
@@ -49,7 +50,7 @@ import { TranslateStatusPipe } from '../../../pipes/TranslateStatus';
     encapsulation: ViewEncapsulation.None,
     imports: [
         CommonModule,
-        ReactiveFormsModule,
+        FormsModule, ReactiveFormsModule,
         RouterModule,
         MatButtonModule,
         MatDialogModule,
@@ -79,6 +80,9 @@ export class MovieDetailsComponent implements OnInit {
 	public movie: ISearchMovieResultV2;
 	public hasRequest: boolean;
 	public movieRequest: IMovieRequests;
+	public activeDownload: IDownloadProgress | null = null;
+	public storageItem: IStorageItem | null = null;
+	public autoDeleteEntry: IAutoDeleteEntry | null = null;
 	public isAdmin: boolean;
 	public advancedOptions: IAdvancedData;
 	public showAdvanced: boolean; // Set on the UI
@@ -93,7 +97,7 @@ export class MovieDetailsComponent implements OnInit {
 	constructor(
 		private searchService: SearchV2Service,
 		private route: ActivatedRoute,
-		private router: Router,
+		private router: Router, public customMedia: CustomMediaService,
 		private sanitizer: DomSanitizer,
 		private imageService: ImageService,
 		public dialog: MatDialog,
@@ -152,6 +156,8 @@ export class MovieDetailsComponent implements OnInit {
 					this.movieRequest = await this.requestService.getMovieRequest(this.movie.requestId);
 				}
 				this.loadBanner();
+				if (this.isStrictAdmin) this.customMedia.getDownloads().subscribe(dl => { this.activeDownload = dl.find(x => x.mediaType === 'movie' && x.externalId === this.theMovidDbId) || null; });
+				this.loadCustomRetention();
 			});
 		} else {
 			this.searchService.getFullMovieDetails(this.theMovidDbId).subscribe(async (x) => {
@@ -165,11 +171,49 @@ export class MovieDetailsComponent implements OnInit {
 					this.loadAdvancedInfo();
 				}
 				this.loadBanner();
+				if (this.isStrictAdmin) this.customMedia.getDownloads().subscribe(dl => { this.activeDownload = dl.find(x => x.mediaType === 'movie' && x.externalId === this.theMovidDbId) || null; });
+				this.loadCustomRetention();
 			});
 		}
 	}
 
+	// Storage/delete/retention endpoints are Admin-only on the server (not PowerUser).
+	public get isStrictAdmin(): boolean { return this.auth.hasRole('admin'); }
+
+	public loadCustomRetention() {
+		if (!this.isStrictAdmin) return;
+		this.customMedia.getStorage().subscribe(st => {
+			this.storageItem = (st?.items || []).find(x => x.mediaType === 'movie' && x.externalId === this.theMovidDbId) || null;
+		});
+		this.customMedia.getAutoDelete().subscribe(list => {
+			this.autoDeleteEntry = (list || []).find(x => x.mediaType === 'movie' && x.externalId === String(this.theMovidDbId)) || null;
+		});
+	}
+
+	public async extendRetention(days: number) {
+		this.autoDeleteEntry = await this.customMedia.quickExtendAutoDelete('movie', this.theMovidDbId, this.movie.title, days);
+		this.messageService.send(`Extended auto-delete by ${days} days`, 'Ok');
+	}
+
+	public pinForever() {
+		this.customMedia.cancelAutoDelete('movie', String(this.theMovidDbId)).subscribe(() => {
+			this.autoDeleteEntry = null;
+			this.messageService.send('Pinned — will not auto-delete', 'Ok');
+		});
+	}
+
+	public deleteNow() {
+		if (!this.storageItem) return;
+		if (!confirm(`Delete ${this.movie.title} and its files from disk?`)) return;
+		this.customMedia.deleteStorageItem('movie', this.storageItem.id).subscribe(() => {
+			this.storageItem = null;
+			this.movie.available = false;
+			this.messageService.send('Deleted from disk and excluded from watchlist re-sync', 'Ok');
+		});
+	}
+
 	public async request(is4K: boolean, userId?: string) {
+		if (!(await this.customMedia.canProceedWithStorage(this.dialog))) return;
 		if (!this.is4KEnabled) {
 			is4K = false;
 		}
@@ -198,6 +242,7 @@ export class MovieDetailsComponent implements OnInit {
 							this.movie.requested = true;
 						}
 						this.movie.requestId = requestResult.requestId;
+						await this.customMedia.savePendingAutoDelete('movie', this.theMovidDbId, this.movie.title);
 						this.messageService.send(this.translate.instant('Requests.RequestAddedSuccessfully', { title: this.movie.title }), 'Ok');
 						this.movieRequest = await this.requestService.getMovieRequest(this.movie.requestId);
 					} else {
@@ -223,6 +268,7 @@ export class MovieDetailsComponent implements OnInit {
 					this.movie.requested = true;
 				}
 				this.movie.requestId = result.requestId;
+				await this.customMedia.savePendingAutoDelete('movie', this.theMovidDbId, this.movie.title);
 				this.movieRequest = await this.requestService.getMovieRequest(this.movie.requestId);
 				this.messageService.send(this.translate.instant('Requests.RequestAddedSuccessfully', { title: this.movie.title }), 'Ok');
 			} else {

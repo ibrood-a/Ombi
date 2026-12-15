@@ -8,6 +8,10 @@ import { TokenResetPasswordComponent } from "./login/tokenresetpassword.componen
 import { LandingPageComponent } from "./landingpage/landingpage.component";
 import { CookieComponent } from "./auth/cookie.component";
 import { DiscoverComponent } from "./discover/components/discover/discover.component";
+import { FranchisesComponent } from "./custom-media/franchises.component";
+import { DownloadsComponent } from "./custom-media/downloads.component";
+import { MediaManagerComponent } from "./custom-media/media-manager.component";
+import { LibraryComponent } from "./custom-media/library.component";
 import { VoteComponent } from "./vote/vote.component";
 import { SettingsComponent } from "./settings/settings.component";
 import { MovieDetailsComponent } from "./media-details/components/movie/movie-details.component";
@@ -42,6 +46,7 @@ import { UpdateComponent } from "./settings/update/update.component";
 import { CloudMobileComponent } from "./settings/notifications/cloudmobile.coponent";
 import { FeaturesComponent } from "./settings/features/features.component";
 import { AuthGuard } from "./auth/auth.guard";
+import { AdminGuard } from "./auth/admin.guard";
 import { NewsletterComponent } from "./settings/notifications/newsletter.component";
 import { DiscordComponent } from "./settings/notifications/discord.component";
 import { SlackComponent } from "./settings/notifications/slack.component";
@@ -84,6 +89,10 @@ export const routes: Routes = [
     { path: "landingpage", component: LandingPageComponent },
     { path: "auth/cookie", component: CookieComponent },
     { path: "discover", component: DiscoverComponent },
+    { path: "franchises", component: FranchisesComponent },
+    { path: "downloads", component: DownloadsComponent, canActivate: [AuthGuard, AdminGuard] },
+    { path: "media-manager", component: MediaManagerComponent, canActivate: [AuthGuard, AdminGuard] },
+    { path: "library", component: LibraryComponent, canActivate: [AuthGuard, AdminGuard] },
     { path: "discover/collection/:collectionId", component:     DiscoverCollectionsComponent },
     { path: "discover/actor/:actorId", component: DiscoverActorComponent },
     { path: "discover/:searchTerm", component: DiscoverSearchResultsComponent },

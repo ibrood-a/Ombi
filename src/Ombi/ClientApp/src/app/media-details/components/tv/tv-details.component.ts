@@ -1,6 +1,7 @@
 import { Component, ViewEncapsulation, OnInit } from "@angular/core";
 import { CommonModule } from "@angular/common";
-import { ReactiveFormsModule } from "@angular/forms";
+import { FormsModule, ReactiveFormsModule } from "@angular/forms";
+import { CustomMediaService, IAutoDeleteEntry, IDownloadProgress, IStorageItem } from "../../../custom-media/custom-media.service";
 import { MatButtonModule } from "@angular/material/button";
 import { MatDialogModule } from "@angular/material/dialog";
 import { MatProgressSpinnerModule } from "@angular/material/progress-spinner";
@@ -44,7 +45,7 @@ import { TranslateStatusPipe } from "../../../pipes/TranslateStatus";
     encapsulation: ViewEncapsulation.None,
     imports: [
         CommonModule,
-        ReactiveFormsModule,
+        FormsModule, ReactiveFormsModule,
         MatButtonModule,
         MatDialogModule,
         MatProgressSpinnerModule,
@@ -71,6 +72,9 @@ export class TvDetailsComponent implements OnInit {
 
     public tv: ISearchTvResultV2;
     public tvRequest: IChildRequests[];
+    public activeDownload: IDownloadProgress | null = null;
+    public storageItem: IStorageItem | null = null;
+    public autoDeleteEntry: IAutoDeleteEntry | null = null;
     public showRequest: ITvRequests;
     public fromSearch: boolean;
     public isAdmin: boolean;
@@ -91,7 +95,8 @@ export class TvDetailsComponent implements OnInit {
         private auth: AuthService,
         private sonarrService: SonarrService,
         private sonarrFacade: SonarrFacade,
-        private settingsState: SettingsStateService) {
+        private settingsState: SettingsStateService,
+        public customMedia: CustomMediaService) {
         this.route.params.subscribe((params: any) => {
             this.tvdbId = params.tvdbId;
             this.fromSearch = params.search;
@@ -118,6 +123,7 @@ export class TvDetailsComponent implements OnInit {
         //     this.tvdbId = this.tv.id;
         // } else {
             this.tv = await this.searchService.getTvInfo(this.tvdbId);
+            this.loadCustomRetention();
         // }
 
         if (this.tv.requestId) {
@@ -132,6 +138,58 @@ export class TvDetailsComponent implements OnInit {
         } else {
             this.tv.background = this.sanitizer.bypassSecurityTrustStyle("linear-gradient(rgba(0,0,0,.5), rgba(0,0,0,.5))");
         }
+    }
+
+    // Storage/delete/retention endpoints are Admin-only on the server (not PowerUser).
+    public get isStrictAdmin(): boolean { return this.auth.hasRole('admin'); }
+
+    public loadCustomRetention() {
+        if (!this.isStrictAdmin) return;
+        this.customMedia.getStorage().subscribe(st => {
+            this.storageItem = (st?.items || []).find(x => x.mediaType === 'tv' && (x.externalId === this.tvdbId || x.externalId === this.tv?.id)) || null;
+        });
+        this.customMedia.getAutoDelete().subscribe(list => {
+            this.autoDeleteEntry = (list || []).find(x => x.mediaType === 'tv' && (x.externalId === String(this.tvdbId) || x.externalId === String(this.tv?.id))) || null;
+        });
+    }
+
+    public get seasonProgressLabel(): string {
+        const seasons = this.tv?.seasonRequests || [];
+        if (!seasons.length) return '';
+        let availEps = 0, totalEps = 0;
+        for (const s of seasons) {
+            if (s.seasonNumber === 0) continue;
+            for (const e of (s.episodes || [])) {
+                totalEps++;
+                if (e.available) availEps++;
+            }
+        }
+        return totalEps > 0 ? `${availEps}/${totalEps} eps` : `${seasons.length} seasons`;
+    }
+
+    public async extendRetention(days: number) {
+        const extId = this.tv?.id || this.tvdbId;
+        this.autoDeleteEntry = await this.customMedia.quickExtendAutoDelete('tv', extId, this.tv.title, days);
+        this.messageService.send(`Extended auto-delete by ${days} days`, 'Ok');
+    }
+
+    public pinForever() {
+        const extId = String(this.tv?.id || this.tvdbId);
+        this.customMedia.cancelAutoDelete('tv', extId).subscribe(() => {
+            this.autoDeleteEntry = null;
+            this.messageService.send('Pinned — will not auto-delete', 'Ok');
+        });
+    }
+
+    public deleteNow() {
+        if (!this.storageItem) return;
+        if (!confirm(`Delete ${this.tv.title} and its files from disk?`)) return;
+        this.customMedia.deleteStorageItem('tv', this.storageItem.id).subscribe(() => {
+            this.storageItem = null;
+            this.tv.fullyAvailable = false;
+            this.tv.partlyAvailable = false;
+            this.messageService.send('Deleted from disk and excluded from watchlist re-sync', 'Ok');
+        });
     }
 
     public request() {

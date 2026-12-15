@@ -63,6 +63,7 @@ import { TooltipModule } from "primeng/tooltip";
 // Services
 import { NotificationService } from "./app/services";
 import { AuthService } from "./app/auth/auth.service";
+import { AdminGuard } from "./app/auth/admin.guard";
 import { AuthGuard } from "./app/auth/auth.guard";
 import { SettingsService } from "./app/services";
 import { IdentityService } from "./app/services";
@@ -183,6 +184,7 @@ bootstrapApplication(AppComponent, {
         NotificationService,
         AuthService,
         AuthGuard,
+        AdminGuard,
         SettingsService,
         IdentityService,
         StatusService,

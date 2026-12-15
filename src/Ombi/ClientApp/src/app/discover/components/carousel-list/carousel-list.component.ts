@@ -41,6 +41,9 @@ export class CarouselListComponent {
     public discoverType = input.required<DiscoverType>();
     public id = input.required<string>();
     public isAdmin = input<boolean>(false);
+    public sortBy = input<string>('default');
+    public minRating = input<number>(0);
+    public statusFilter = input<string>('all');
     
     // Output using new output() function  
     public movieCount = output<number>();
@@ -68,6 +71,18 @@ export class CarouselListComponent {
     
     // Computed properties
     public hasResults = computed(() => this.discoverResults().length > 0);
+    public filteredResults = computed(() => {
+        let list = [...this.discoverResults()];
+        const minR = this.minRating();
+        if (minR > 0) list = list.filter(x => (x.rating || 0) >= minR);
+        const st = this.statusFilter();
+        if (st === 'missing') list = list.filter(x => !x.available && !x.requested && !x.approved);
+        else if (st === 'available') list = list.filter(x => x.available);
+        const sb = this.sortBy();
+        if (sb === 'rating') list.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+        else if (sb === 'title') list.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+        return list;
+    });
     public totalResults = computed(() => this.discoverResults().length);
 
     get mediaTypeStorageKey() {

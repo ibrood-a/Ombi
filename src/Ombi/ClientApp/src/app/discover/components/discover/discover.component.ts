@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal, ChangeDetectionStrategy } from "@angular/core";
 import { CommonModule } from "@angular/common";
+import { FormsModule } from "@angular/forms";
 import { TranslateModule } from "@ngx-translate/core";
 import { SkeletonModule } from "primeng/skeleton";
 
@@ -17,6 +18,7 @@ import { HeroBannerComponent } from "../hero-banner/hero-banner.component";
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         CommonModule,
+        FormsModule,
         TranslateModule,
         SkeletonModule,
         GenreButtonSelectComponent,
@@ -35,6 +37,9 @@ export class DiscoverComponent {
     // State using signals
     public isAdmin = signal<boolean>(false);
     public seasonalMovieCount = signal<number>(0);
+    public sortBy = signal<string>('default');
+    public minRating = signal<number>(0);
+    public statusFilter = signal<string>('all');
     
     // Computed properties
     public showSeasonal = computed(() => this.seasonalMovieCount() > 0);

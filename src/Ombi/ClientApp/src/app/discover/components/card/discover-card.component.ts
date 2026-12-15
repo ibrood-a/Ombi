@@ -17,6 +17,7 @@ import { MatDialog } from "@angular/material/dialog";
 import { IMovieRequestModel, RequestType } from "../../../interfaces";
 import { TranslateService } from "@ngx-translate/core";
 import { ImageComponent } from "../../../components";
+import { TrailerDialogComponent } from "../../../custom-media/trailer-dialog.component";
 
 @Component({
     standalone: true,
@@ -141,6 +142,18 @@ export class DiscoverCardComponent implements OnInit {
             return this.translate.instant("Common.Pending");
         }
         return "";
+    }
+
+    public openTrailer(event: Event) {
+        event.preventDefault();
+        event.stopPropagation();
+        const mediaType = this.result.type === RequestType.tvShow ? "tv" : "movie";
+        this.dialog.open(TrailerDialogComponent, {
+            width: "820px",
+            maxWidth: "95vw",
+            data: { mediaType, id: +this.result.id, title: this.result.title },
+            panelClass: "modal-panel"
+        });
     }
 
     public request(event: any, is4k: boolean) {

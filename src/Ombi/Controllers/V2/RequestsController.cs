@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 
 using System.Threading.Tasks;
 
@@ -196,6 +196,8 @@ namespace Ombi.Controllers.V2
         [HttpPost("tv")]
         public async Task<RequestEngineResult> RequestTv([FromBody] TvRequestViewModelV2 tv)
         {
+            var blockedMsg = await Ombi.Controllers.V1.CustomMediaController.CheckStorageBlockedAsync();
+            if (!string.IsNullOrEmpty(blockedMsg)) return new RequestEngineResult { Result = false, ErrorMessage = blockedMsg };
             tv.RequestedByAlias = GetApiAlias();
             var result = await _tvRequestEngine.RequestTvShow(tv);
             if (result.Result)
@@ -228,6 +230,8 @@ namespace Ombi.Controllers.V2
         [HttpPost("movie/collection/{collectionId}")]
         public async Task<RequestEngineResult> RequestCollection(int collectionId)
         {
+            var blockedMsg = await Ombi.Controllers.V1.CustomMediaController.CheckStorageBlockedAsync();
+            if (!string.IsNullOrEmpty(blockedMsg)) return new RequestEngineResult { Result = false, ErrorMessage = blockedMsg };
             return await _movieRequestEngine.RequestCollection(collectionId, HttpContext.RequestAborted);
         }
 

@@ -1,6 +1,6 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, OnInit, Output, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, SimpleChanges } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -22,6 +22,8 @@ import { StorageService } from '../shared/storage/storage-service';
 import { map, take } from 'rxjs/operators';
 import { RemainingRequestsComponent } from '../shared/remaining-requests/remaining-requests.component';
 import { NavSearchComponent } from './nav-search.component';
+import { CustomMediaService } from '../custom-media/custom-media.service';
+import { StorageDialogComponent } from '../custom-media/storage-dialog.component';
 
 export enum SearchFilterType {
   Movie = 1,
@@ -48,7 +50,7 @@ export enum SearchFilterType {
         NavSearchComponent
     ]
 })
-export class MyNavComponent implements OnInit {
+export class MyNavComponent implements OnInit, OnDestroy {
 
   isHandset$: Observable<boolean> = this.breakpointObserver.observe([Breakpoints.Small, Breakpoints.Handset, Breakpoints.XSmall])
     .pipe(
@@ -63,6 +65,7 @@ export class MyNavComponent implements OnInit {
   @Input() public userName: string;
   @Input() public userEmail: string;
   @Input() public isAdmin: string;
+  private urgentChecked = false;
   @Output() public logoutClick = new EventEmitter();
   public theme: string;
   public issuesEnabled: boolean = false;
@@ -72,6 +75,11 @@ export class MyNavComponent implements OnInit {
   public userProfileImageUrl: string;
   public welcomeText: string;
   public RequestType = RequestType;
+  public activeDownloadsCount = 0;
+  public storagePct = 0;
+  public storageWarnPct = 75;
+  public storageUrgentPct = 95;
+  private navPollTimer: any = null;
 
   private customizationSettings: ICustomizationSettings;
 
@@ -85,7 +93,8 @@ export class MyNavComponent implements OnInit {
     private filterService: FilterService,
     private dialogService: MatDialog,
     private readonly settingState: SettingsStateService,
-    private router: Router) {
+    private router: Router,
+    private customMedia: CustomMediaService) {
   }
 
   public async ngOnInit() {
@@ -96,7 +105,8 @@ export class MyNavComponent implements OnInit {
       tvShows: true
     }
 
-    this.setProfileImageUrl(this.userEmail)
+    this.setProfileImageUrl(this.userEmail);
+    this.startNavPolling();
     this.issuesEnabled = await this.settingsService.issueEnabled().toPromise();
     this.settingState.setIssue(this.issuesEnabled);
 
@@ -115,6 +125,10 @@ export class MyNavComponent implements OnInit {
     }
     this.navItems = [
       { id: "nav-discover", name: "NavigationBar.Discover", icon: "fas fa-bolt", style:"z-index:-1;", link: "/discover", requiresAdmin: false, enabled: true },
+      { id: "nav-franchises", name: "Franchises", icon: "fas fa-film", link: "/franchises", requiresAdmin: false, enabled: true },
+      { id: "nav-downloads", name: "Downloading", icon: "fas fa-download", link: "/downloads", requiresAdmin: true, enabled: true },
+      { id: "nav-mediaManager", name: "Media Manager", icon: "fas fa-hdd", link: "/media-manager", requiresAdmin: true, enabled: true },
+      { id: "nav-library", name: "Library", icon: "fas fa-photo-video", link: "/library", requiresAdmin: true, enabled: true },
       { id: "nav-requests", name: "NavigationBar.Requests", icon: "fas fa-stream", link: "/requests-list", requiresAdmin: false, enabled: true },
       { id: "nav-issues", name: "NavigationBar.Issues", icon: "fas fa-exclamation-triangle", link: "/issues", requiresAdmin: false, enabled: this.issuesEnabled },
       { id: "nav-userManagement", name: "NavigationBar.UserManagement", icon: "fas fa-users", link: "/usermanagement", requiresAdmin: true, enabled: true },
@@ -125,9 +139,45 @@ export class MyNavComponent implements OnInit {
       ];
   }
 
+  public ngOnDestroy() {
+    if (this.navPollTimer) clearInterval(this.navPollTimer);
+  }
+
+  // Storage/download badges come from admin-only endpoints, so only admins poll them.
+  // Always clear the previous timer so repeated calls never stack intervals.
+  private startNavPolling() {
+    if (this.navPollTimer) { clearInterval(this.navPollTimer); this.navPollTimer = undefined; }
+    if (!this.isAdmin) return;
+    this.refreshNavBadges(!this.urgentChecked);
+    this.urgentChecked = true;
+    this.navPollTimer = setInterval(() => this.refreshNavBadges(false), 20000);
+  }
+
+  private refreshNavBadges(checkUrgent: boolean) {
+    this.customMedia.getDownloads().subscribe({
+      next: d => this.activeDownloadsCount = (d || []).length,
+      error: () => {}
+    });
+    this.customMedia.getStorage().subscribe({
+      next: st => {
+        if (!st) return;
+        this.storagePct = Math.round(st.pct);
+        this.storageWarnPct = st.warnPct || 75;
+        this.storageUrgentPct = st.urgentPct || 95;
+        if (checkUrgent && st.pct >= st.urgentPct) {
+          this.dialogService.open(StorageDialogComponent, { width: '900px', data: { status: st, allowContinue: false }, panelClass: 'modal-panel' });
+        }
+      },
+      error: () => {}
+    });
+  }
+
   ngOnChanges(changes: SimpleChanges) {
     if(changes?.userEmail || changes?.applicationLogo){
-      this.setProfileImageUrl(this.userEmail)
+      this.setProfileImageUrl(this.userEmail);
+    }
+    if (changes?.isAdmin) {
+      this.startNavPolling();
     }
   }
 

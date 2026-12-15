@@ -33,6 +33,16 @@
                             <span class="nav-indicator"></span>
                             <i class="nav-icon {{nav.icon}}" aria-hidden="true"></i>
                             <span class="nav-label">{{nav.name | translate}}</span>
+                            <span *ngIf="nav.id === 'nav-downloads' && activeDownloadsCount > 0"
+                                style="margin-left:auto;background:#1DE9B6;color:#0b141a;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;line-height:1.4">
+                                {{ activeDownloadsCount }}
+                            </span>
+                            <span *ngIf="nav.id === 'nav-mediaManager' && storagePct > 0"
+                                [style.background]="storagePct >= storageUrgentPct ? 'rgba(248,138,130,.2)' : (storagePct >= storageWarnPct ? 'rgba(255,183,77,.2)' : 'rgba(255,255,255,.1)')"
+                                [style.color]="storagePct >= storageUrgentPct ? '#f88a82' : (storagePct >= storageWarnPct ? '#ffb74d' : 'rgba(255,255,255,.8)')"
+                                style="margin-left:auto;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;line-height:1.4">
+                                {{ storagePct }}%
+                            </span>
                         </a>
                         <button type="button" *ngIf="nav.id === 'nav-discover'" class="nav-action"
                             aria-label="Advanced search"

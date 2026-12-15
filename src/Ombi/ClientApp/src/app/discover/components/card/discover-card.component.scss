@@ -120,6 +120,51 @@
     }
 }
 
+.rating-badge {
+    position: absolute;
+    top: 34px;
+    left: 8px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(8px);
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #ffd740;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    i { font-size: 0.65rem; }
+}
+
+.trailer-fab {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(15, 23, 31, 0.82);
+    backdrop-filter: blur(8px);
+    color: #1DE9B6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    cursor: pointer;
+    opacity: 0;
+    z-index: 4;
+    transition: opacity 0.2s ease, transform 0.15s ease, background 0.15s ease;
+    &:hover { background: #1DE9B6; color: #0b141a; transform: scale(1.08); }
+}
+
+.card-inner:hover .trailer-fab,
+.card-inner:focus-within .trailer-fab {
+    opacity: 1;
+}
+
 // Type badge - top left
 .type-badge {
     position: absolute;

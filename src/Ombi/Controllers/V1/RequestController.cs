@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -96,6 +96,8 @@ namespace Ombi.Controllers.V1
         [HttpPost("movie")]
         public async Task<RequestEngineResult> RequestMovie([FromBody] MovieRequestViewModel movie)
         {
+            var blockedMsg = await CustomMediaController.CheckStorageBlockedAsync();
+            if (!string.IsNullOrEmpty(blockedMsg)) return new RequestEngineResult { Result = false, ErrorMessage = blockedMsg };
             movie.RequestedByAlias = GetApiAlias();
             var result = await MovieRequestEngine.RequestMovie(movie);
             if (result.Result)
@@ -293,6 +295,8 @@ namespace Ombi.Controllers.V1
         [Obsolete("This method is obsolete, please use v2 API")]
         public async Task<RequestEngineResult> RequestTv([FromBody] TvRequestViewModel tv)
         {
+            var blockedMsg = await CustomMediaController.CheckStorageBlockedAsync();
+            if (!string.IsNullOrEmpty(blockedMsg)) return new RequestEngineResult { Result = false, ErrorMessage = blockedMsg };
             tv.RequestedByAlias = GetApiAlias();
             var result = await TvRequestEngine.RequestTvShow(tv);
             if (result.Result)

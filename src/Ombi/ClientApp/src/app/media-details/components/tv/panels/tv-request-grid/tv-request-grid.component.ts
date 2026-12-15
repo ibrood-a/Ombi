@@ -1,3 +1,4 @@
+import { CustomMediaService } from "../../../../../custom-media/custom-media.service";
 import { Component, Input } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { MatButtonModule } from "@angular/material/button";
@@ -58,6 +59,7 @@ export class TvRequestGridComponent {
         private readonly requestServiceV2: RequestServiceV2,
         private readonly notificationService: MessageService,
         private readonly dialog: MatDialog,
+        private readonly customMedia: CustomMediaService,
         private readonly translate: TranslateService
     ) {}
 
@@ -164,6 +166,7 @@ export class TvRequestGridComponent {
             viewModel.seasons.push(seasonsViewModel);
         });
 
+        if (!(await this.customMedia.canProceedWithStorage(this.dialog))) return;
         if (this.isAdmin) {
             const dialog = this.dialog.open(AdminRequestDialogComponent, {
                 width: "700px",
@@ -180,6 +183,7 @@ export class TvRequestGridComponent {
                     const requestResult = await this.requestServiceV2.requestTv(viewModel).toPromise();
                     if (requestResult) {
                         this.postRequest(requestResult, selectedEpisodes, { firstSeason, latestSeason, requestAll });
+                        if (requestResult.result) { await this.customMedia.savePendingAutoDelete('tv', this.tv.id, this.tv.title); }
                     }
                 }
             });
@@ -187,6 +191,7 @@ export class TvRequestGridComponent {
             const requestResult = await this.requestServiceV2.requestTv(viewModel).toPromise();
             if (requestResult) {
                 this.postRequest(requestResult, selectedEpisodes, { firstSeason, latestSeason, requestAll });
+                        if (requestResult.result) { await this.customMedia.savePendingAutoDelete('tv', this.tv.id, this.tv.title); }
             }
         }
     }

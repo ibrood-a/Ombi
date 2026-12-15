@@ -4,6 +4,27 @@
 	</div>
 
 	<div class="discover-content">
+		<div class="ombi-toolbar" style="margin-bottom:20px">
+			<span style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ombi-text-muted);margin-right:4px">
+				<i class="fas fa-sliders-h"></i> Discover Filters
+			</span>
+			<select class="ombi-select" [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event)">
+				<option value="default">Sort: Default</option>
+				<option value="rating">Sort: Rating (High → Low)</option>
+				<option value="title">Sort: Title (A–Z)</option>
+			</select>
+			<select class="ombi-select" [ngModel]="minRating()" (ngModelChange)="minRating.set(+$event)">
+				<option [value]="0">Rating: Any</option>
+				<option [value]="6">Rating: 6.0+</option>
+				<option [value]="7">Rating: 7.0+</option>
+				<option [value]="8">Rating: 8.0+</option>
+			</select>
+			<select class="ombi-select" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
+				<option value="all">Status: All</option>
+				<option value="missing">Status: Missing Only</option>
+				<option value="available">Status: In Plex</option>
+			</select>
+		</div>
 		<section class="discover-section genre-section">
 			<div class="section-header">
 				<h2>{{ 'Discovery.Genres' | translate }}</h2>
@@ -28,6 +49,7 @@
 						[id]="'seasonal'"
 						[isAdmin]="isAdmin()"
 						[discoverType]="DiscoverType.Seasonal"
+						[sortBy]="sortBy()" [minRating]="minRating()" [statusFilter]="statusFilter()"
 						(movieCount)="setSeasonalMovieCount($event)"
 					></carousel-list>
 				</section>
@@ -52,7 +74,7 @@
 				<div class="section-header">
 					<h2>{{ 'Discovery.PopularTab' | translate }}</h2>
 				</div>
-				<carousel-list [id]="'popular'" [isAdmin]="isAdmin()" [discoverType]="DiscoverType.Popular"></carousel-list>
+				<carousel-list [id]="'popular'" [isAdmin]="isAdmin()" [discoverType]="DiscoverType.Popular" [sortBy]="sortBy()" [minRating]="minRating()" [statusFilter]="statusFilter()"></carousel-list>
 			</section>
 		} @placeholder(minimum 300) {
 			<section class="discover-section">
@@ -74,7 +96,7 @@
 				<div class="section-header">
 					<h2>{{ 'Discovery.TrendingTab' | translate }}</h2>
 				</div>
-				<carousel-list [id]="'trending'" [isAdmin]="isAdmin()" [discoverType]="DiscoverType.Trending"></carousel-list>
+				<carousel-list [id]="'trending'" [isAdmin]="isAdmin()" [discoverType]="DiscoverType.Trending" [sortBy]="sortBy()" [minRating]="minRating()" [statusFilter]="statusFilter()"></carousel-list>
 			</section>
 		} @placeholder(minimum 300) {
 			<section class="discover-section">
@@ -96,7 +118,7 @@
 				<div class="section-header">
 					<h2>{{ 'Discovery.UpcomingTab' | translate }}</h2>
 				</div>
-				<carousel-list [id]="'upcoming'" [isAdmin]="isAdmin()" [discoverType]="DiscoverType.Upcoming"></carousel-list>
+				<carousel-list [id]="'upcoming'" [isAdmin]="isAdmin()" [discoverType]="DiscoverType.Upcoming" [sortBy]="sortBy()" [minRating]="minRating()" [statusFilter]="statusFilter()"></carousel-list>
 			</section>
 		} @placeholder(minimum 300) {
 			<section class="discover-section">
